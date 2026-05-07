@@ -1,0 +1,15 @@
+# Nixpacks build configuration for Railway.
+# Forces Python 3.11 + Poetry, mirrors the local dev environment.
+
+[phases.setup]
+nixPkgs = ["python311", "gcc"]
+
+[phases.install]
+cmds = [
+  "pip install --no-cache-dir poetry==1.8.5",
+  "poetry config virtualenvs.create false",
+  "poetry install --no-root --only main"
+]
+
+[start]
+cmd = "uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8000}"
