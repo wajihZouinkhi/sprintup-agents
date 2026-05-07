@@ -10,6 +10,7 @@ Endpoints:
 from __future__ import annotations
 
 import logging
+import os
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -47,7 +48,15 @@ def get_orchestrator():
 async def lifespan(app: FastAPI):
     log.info("Starting SprintUp API on %s:%s", SETTINGS.api_host, SETTINGS.api_port)
     await init_db()
-    get_orchestrator()  # eager-build so first request isn't slow
+    # Eager-build the orchestrator graph (cheap) so the first /chat is fast.
+    # Sub-agent LLM clients are constructed lazily on first invocation, so this
+    # works even without an OPENAI_API_KEY at boot time.
+    get_orchestrator()
+    if not os.getenv("OPENAI_API_KEY"):
+        log.warning(
+            "OPENAI_API_KEY is not set. /health works, but /chat will return 500 "
+            "until you add it as an environment variable."
+        )
     yield
     log.info("Shutting down SprintUp API")
 
@@ -121,6 +130,7 @@ async def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "agents": 6,
+        "openai_configured": bool(os.getenv("OPENAI_API_KEY")),
         "models": {
             "supervisor": SETTINGS.supervisor_tier.model,
             "writer": SETTINGS.writer_tier.model,

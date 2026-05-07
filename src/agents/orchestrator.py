@@ -212,10 +212,18 @@ def _route_after_router(state: OrchestratorState) -> str:
 
 
 def _make_subagent_node(name: AgentName, factory):
-    """Wrap a sub-agent so it conforms to the orchestrator state shape."""
-    agent = factory()
+    """Wrap a sub-agent so it conforms to the orchestrator state shape.
+
+    The inner agent is constructed *lazily* on first invocation so that
+    importing the orchestrator (and starting the API) does not require
+    an OPENAI_API_KEY.
+    """
+    cached_agent: list[Any] = []
 
     def node(state: OrchestratorState) -> dict[str, Any]:
+        if not cached_agent:
+            cached_agent.append(factory())
+        agent = cached_agent[0]
         result = agent.invoke({"messages": state["messages"]})
         new_messages = result.get("messages", [])
         # We only want the *new* assistant messages produced by the sub-agent.
