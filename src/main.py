@@ -25,7 +25,12 @@ from src.agents.orchestrator import create_orchestrator
 from src.config import SETTINGS
 from src.database.db import (
     finish_agent_run,
+    get_activity_dict,
+    get_syllabus_dict,
     init_db,
+    list_activities_dicts,
+    list_syllabuses_dicts,
+    list_units_dicts,
     log_event,
     start_agent_run,
 )
@@ -121,6 +126,8 @@ async def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "agents": 6,
+        "openai_configured": bool(SETTINGS.openai_api_key),
+        "openai_base_url": SETTINGS.openai_base_url,
         "models": {
             "supervisor": SETTINGS.supervisor_tier.model,
             "writer": SETTINGS.writer_tier.model,
@@ -219,6 +226,37 @@ async def chat(req: ChatRequest) -> ChatResponse:
         agent_used=agent_used,
         decision=decision,
     )
+
+
+@app.get("/library/syllabi")
+async def library_syllabi() -> list[dict[str, Any]]:
+    return await list_syllabuses_dicts()
+
+
+@app.get("/library/syllabi/{syllabus_id}")
+async def library_syllabus(syllabus_id: str) -> dict[str, Any]:
+    syl = await get_syllabus_dict(syllabus_id)
+    if syl is None:
+        raise HTTPException(status_code=404, detail=f"Syllabus '{syllabus_id}' not found")
+    return syl
+
+
+@app.get("/library/syllabi/{syllabus_id}/units")
+async def library_units(syllabus_id: str) -> list[dict[str, Any]]:
+    return await list_units_dicts(syllabus_id)
+
+
+@app.get("/library/units/{unit_id}/activities")
+async def library_unit_activities(unit_id: str) -> list[dict[str, Any]]:
+    return await list_activities_dicts(unit_id)
+
+
+@app.get("/library/activities/{activity_id}")
+async def library_activity(activity_id: str) -> dict[str, Any]:
+    act = await get_activity_dict(activity_id)
+    if act is None:
+        raise HTTPException(status_code=404, detail=f"Activity '{activity_id}' not found")
+    return act
 
 
 @app.post("/chat/stream")
